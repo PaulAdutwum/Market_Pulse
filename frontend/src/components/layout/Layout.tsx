@@ -51,7 +51,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
       >
         <div className="flex items-center justify-between h-16 px-4">
           <div className="flex items-center">
-            <span className="text-xl font-bold text-white">Tariff War</span>
+            <span className="text-xl font-bold text-white">Market Pulse</span>
           </div>
           <button
             className="text-white focus:outline-none"
@@ -83,7 +83,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
       <div className="hidden md:fixed md:inset-y-0 md:flex md:w-64 md:flex-col">
         <div className="flex flex-col flex-1 bg-gradient-to-br from-blue-900 to-blue-700">
           <div className="flex items-center h-16 px-4 bg-blue-900 bg-opacity-25">
-            <span className="text-xl font-bold text-white">Tariff War</span>
+            <span className="text-xl font-bold text-white">Market Pulse</span>
           </div>
           <div className="flex flex-col flex-1 overflow-y-auto">
             <nav className="flex-1 px-2 py-4 space-y-1">

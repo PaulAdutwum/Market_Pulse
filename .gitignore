@@ -60,9 +60,6 @@ yarn-error.log*
 .env.test.local
 .env.production.local
 
-# Docker
-.dockerignore
-
 # Prisma
 prisma/.env
 

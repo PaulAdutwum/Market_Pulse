@@ -1,83 +1,115 @@
-version: "3.8"
+# Production stack. Secrets come from a root-level .env file (see .env.example).
+#
+#   ./deploy.sh
+#
+# Differences from docker-compose.yml: datastores are not published to the host,
+# every service restarts on failure, and required secrets fail fast if unset.
+name: market-pulse
+
+x-healthcheck-defaults: &healthcheck-defaults
+  interval: 15s
+  timeout: 5s
+  retries: 5
 
 services:
-  # Frontend service
   frontend:
     build:
       context: ./frontend
-      dockerfile: Dockerfile
       args:
-        - NODE_ENV=production
+        NEXT_PUBLIC_API_URL: ${API_URL:?set API_URL in .env}
+        NEXT_PUBLIC_AI_SERVICE_URL: ${AI_SERVICE_PUBLIC_URL:-}
     ports:
       - "3000:3000"
-    environment:
-      - NODE_ENV=production
-      - NEXT_PUBLIC_API_URL=${API_URL}
-    networks:
-      - tariff_war_network
+    healthcheck:
+      <<: *healthcheck-defaults
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:3000/ || exit 1"]
+      start_period: 20s
+    depends_on:
+      backend:
+        condition: service_healthy
+      ai-service:
+        condition: service_healthy
+    networks: [market_pulse_network]
     restart: unless-stopped
 
-  # Backend service
   backend:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
-      args:
-        - NODE_ENV=production
+    build: ./backend
     ports:
       - "4000:4000"
     environment:
-      - NODE_ENV=production
-      - DATABASE_URL=postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/tariff_war
-      - MONGODB_URI=mongodb://mongo:27017/tariff_war
-      - JWT_SECRET=${JWT_SECRET}
-      - AI_SERVICE_URL=http://ai-service:8000
-      - NEWS_API_KEY=${NEWS_API_KEY}
-      - ALPHA_VANTAGE_API_KEY=${ALPHA_VANTAGE_API_KEY}
-      - WORLD_BANK_API_KEY=${WORLD_BANK_API_KEY}
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/market_pulse
+      MONGODB_URI: mongodb://mongo:27017/market_pulse
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      AI_SERVICE_URL: http://ai-service:8000
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
+      NEWS_API_KEY: ${NEWS_API_KEY:-}
+      ALPHA_VANTAGE_API_KEY: ${ALPHA_VANTAGE_API_KEY:-}
+      PORT: "4000"
+    healthcheck:
+      <<: *healthcheck-defaults
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:4000/health || exit 1"]
+      start_period: 30s
     depends_on:
-      - postgres
-      - mongo
-    networks:
-      - tariff_war_network
+      postgres:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks: [market_pulse_network]
     restart: unless-stopped
 
-  # AI service
   ai-service:
-    build:
-      context: ./ai-service
-      dockerfile: Dockerfile
-      args:
-        - NODE_ENV=production
+    build: ./ai-service
     environment:
-      - OPENAI_API_KEY=${OPENAI_API_KEY}
-      - MONGODB_URI=mongodb://mongo:27017/tariff_war
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/market_pulse
+      REDIS_URL: redis://redis:6379
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    healthcheck:
+      <<: *healthcheck-defaults
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).status == 200 else 1)"]
+      start_period: 15s
     depends_on:
-      - mongo
-    networks:
-      - tariff_war_network
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks: [market_pulse_network]
     restart: unless-stopped
 
-  # PostgreSQL database
   postgres:
-    image: postgres:14
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: market_pulse
     volumes:
       - postgres_data:/var/lib/postgresql/data
-    environment:
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
-      - POSTGRES_USER=postgres
-      - POSTGRES_DB=tariff_war
-    networks:
-      - tariff_war_network
+    healthcheck:
+      <<: *healthcheck-defaults
+      test: ["CMD-SHELL", "pg_isready -U postgres -d market_pulse"]
+    networks: [market_pulse_network]
     restart: unless-stopped
 
-  # MongoDB database
   mongo:
-    image: mongo:5
+    image: mongo:7
     volumes:
       - mongo_data:/data/db
-    networks:
-      - tariff_war_network
+    healthcheck:
+      <<: *healthcheck-defaults
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      start_period: 10s
+    networks: [market_pulse_network]
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      <<: *healthcheck-defaults
+      test: ["CMD", "redis-cli", "ping"]
+    networks: [market_pulse_network]
     restart: unless-stopped
 
 volumes:
@@ -85,5 +117,5 @@ volumes:
   mongo_data:
 
 networks:
-  tariff_war_network:
+  market_pulse_network:
     driver: bridge

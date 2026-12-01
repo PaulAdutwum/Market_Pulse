@@ -1,117 +1,152 @@
-version: "3.8"
+# Local development stack for Market Pulse.
+#
+#   docker compose up --build            # app + datastores
+#   docker compose --profile tools up    # also pgAdmin + mongo-express
+#
+# Startup order is enforced by healthchecks, not by `sleep`:
+#   postgres, mongo, redis  ->  backend, ai-service  ->  frontend
+name: market-pulse
+
+x-healthcheck-defaults: &healthcheck-defaults
+  interval: 10s
+  timeout: 5s
+  retries: 5
 
 services:
-  # Frontend service
   frontend:
     build:
       context: ./frontend
-      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:4000
+        NEXT_PUBLIC_AI_SERVICE_URL: http://localhost:8000
     ports:
       - "3000:3000"
-    volumes:
-      - ./frontend:/app
-      - /app/node_modules
-    environment:
-      - NODE_ENV=development
-      - NEXT_PUBLIC_API_URL=http://localhost:4000
+    healthcheck:
+      <<: *healthcheck-defaults
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:3000/ || exit 1"]
+      start_period: 20s
     depends_on:
-      - backend
-    networks:
-      - tariff_war_network
+      backend:
+        condition: service_healthy
+      ai-service:
+        condition: service_healthy
+    networks: [market_pulse_network]
 
-  # Backend service
   backend:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
+    build: ./backend
     ports:
       - "4000:4000"
-    volumes:
-      - ./backend:/app
-      - /app/node_modules
     environment:
-      - NODE_ENV=development
-      - DATABASE_URL=postgresql://postgres:postgres@postgres:5432/tariff_war
-      - MONGODB_URI=mongodb://mongo:27017/tariff_war
-      - JWT_SECRET=your_jwt_secret_change_in_production
-      - AI_SERVICE_URL=http://ai-service:8000
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/market_pulse
+      MONGODB_URI: mongodb://mongo:27017/market_pulse
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: dev_only_change_me
+      AI_SERVICE_URL: http://ai-service:8000
+      FRONTEND_URL: http://localhost:3000
+      PORT: "4000"
+    # /health returns 200 only when Postgres, Mongo and Redis all respond.
+    healthcheck:
+      <<: *healthcheck-defaults
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:4000/health || exit 1"]
+      start_period: 30s
     depends_on:
-      - postgres
-      - mongo
-    networks:
-      - tariff_war_network
+      postgres:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks: [market_pulse_network]
 
-  # AI service
   ai-service:
-    build:
-      context: ./ai-service
-      dockerfile: Dockerfile
+    build: ./ai-service
     ports:
       - "8000:8000"
-    volumes:
-      - ./ai-service:/app
     environment:
-      - OPENAI_API_KEY=your_openai_api_key
-      - MONGODB_URI=mongodb://mongo:27017/tariff_war
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/market_pulse
+      REDIS_URL: redis://redis:6379
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    healthcheck:
+      <<: *healthcheck-defaults
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).status == 200 else 1)"]
+      start_period: 15s
     depends_on:
-      - mongo
-    networks:
-      - tariff_war_network
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks: [market_pulse_network]
 
-  # PostgreSQL database
   postgres:
-    image: postgres:14
+    image: postgres:16-alpine
     ports:
       - "5432:5432"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: market_pulse
     volumes:
       - postgres_data:/var/lib/postgresql/data
-    environment:
-      - POSTGRES_PASSWORD=postgres
-      - POSTGRES_USER=postgres
-      - POSTGRES_DB=tariff_war
-    networks:
-      - tariff_war_network
+    healthcheck:
+      <<: *healthcheck-defaults
+      test: ["CMD-SHELL", "pg_isready -U postgres -d market_pulse"]
+    networks: [market_pulse_network]
 
-  # MongoDB database
   mongo:
-    image: mongo:5
+    image: mongo:7
     ports:
       - "27017:27017"
     volumes:
       - mongo_data:/data/db
-    networks:
-      - tariff_war_network
+    healthcheck:
+      <<: *healthcheck-defaults
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      start_period: 10s
+    networks: [market_pulse_network]
 
-  # pgAdmin for PostgreSQL management
+  # Cache only: persistence is off and memory is capped with LRU eviction, so
+  # Redis can never become a source of truth or grow without bound.
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    ports:
+      - "6379:6379"
+    healthcheck:
+      <<: *healthcheck-defaults
+      test: ["CMD", "redis-cli", "ping"]
+    networks: [market_pulse_network]
+
+  # Optional admin UIs: `docker compose --profile tools up`
   pgadmin:
     image: dpage/pgadmin4
+    profiles: [tools]
     ports:
       - "5050:80"
     environment:
-      - PGADMIN_DEFAULT_EMAIL=admin@tariffwar.com
-      - PGADMIN_DEFAULT_PASSWORD=admin
+      PGADMIN_DEFAULT_EMAIL: admin@example.com
+      PGADMIN_DEFAULT_PASSWORD: admin
     depends_on:
-      - postgres
-    networks:
-      - tariff_war_network
+      postgres:
+        condition: service_healthy
+    networks: [market_pulse_network]
 
-  # Mongo Express for MongoDB management
   mongo-express:
     image: mongo-express
+    profiles: [tools]
     ports:
       - "8081:8081"
     environment:
-      - ME_CONFIG_MONGODB_SERVER=mongo
-      - ME_CONFIG_MONGODB_PORT=27017
+      ME_CONFIG_MONGODB_URL: mongodb://mongo:27017/
+      ME_CONFIG_BASICAUTH: "false"
     depends_on:
-      - mongo
-    networks:
-      - tariff_war_network
+      mongo:
+        condition: service_healthy
+    networks: [market_pulse_network]
 
 volumes:
   postgres_data:
   mongo_data:
 
 networks:
-  tariff_war_network:
+  market_pulse_network:
     driver: bridge

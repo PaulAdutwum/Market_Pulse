@@ -122,7 +122,7 @@ export default function TariffLandingPage() {
                 {currentDate}
               </span>
               <h1 className="text-4xl md:text-5xl font-bold text-gray-900 leading-tight tracking-tight mb-6">
-                Tariff Warfront:{" "}
+                Market Pulse:{" "}
                 <span className="text-indigo-600">Global Trade Impact</span>
               </h1>
               <p className="text-lg text-gray-600 leading-relaxed mb-8 max-w-2xl">
@@ -289,7 +289,7 @@ export default function TariffLandingPage() {
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 mb-8">
           <h2 className="text-xl font-semibold text-gray-800 mb-4">About</h2>
           <p className="text-gray-600 mb-4">
-            The Tariff Impact Tracker provides comprehensive insights on global
+            Market Pulse provides comprehensive insights on global
             trade policies and their economic effects. This page helps
             policymakers craft effective strategies, enables businesses to
             navigate trade complexities, and offers researchers valuable data on

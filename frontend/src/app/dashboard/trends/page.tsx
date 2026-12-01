@@ -98,7 +98,7 @@ export default function DashboardTrendsPage() {
               <Link href="/" className="flex items-center">
                 <ChartBarIcon className="h-8 w-8 text-indigo-600 mr-2" />
                 <h1 className="text-xl font-bold text-gray-900">
-                  Tariff Warfront
+                  Market Pulse
                 </h1>
               </Link>
               <span className="mx-4 text-gray-300">|</span>
@@ -1311,7 +1311,7 @@ export default function DashboardTrendsPage() {
               <div className="flex items-center">
                 <ChartBarIcon className="h-6 w-6 text-gray-400 mr-2" />
                 <h3 className="text-lg font-semibold text-gray-200">
-                  Tariff Warfront
+                  Market Pulse
                 </h3>
               </div>
               <p className="text-sm text-gray-400 mt-1">
@@ -1344,7 +1344,7 @@ export default function DashboardTrendsPage() {
           </div>
           <div className="border-t border-gray-800 mt-6 pt-6 text-center">
             <p className="text-sm text-gray-500">
-              &copy; {new Date().getFullYear()} Tariff Warfront. All rights
+              &copy; {new Date().getFullYear()} Market Pulse. All rights
               reserved.
             </p>
           </div>

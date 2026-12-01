@@ -2,7 +2,7 @@ import React from "react";
 import { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Tariff Explorer | Tariff War",
+  title: "Tariff Explorer | Market Pulse",
   description:
     "Explore global tariffs, filter by country and sector, and analyze their impact on the global economy.",
 };

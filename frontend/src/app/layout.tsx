@@ -7,7 +7,7 @@ import { TariffProvider } from "@/contexts/TariffContext";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Tariff Impact Tracker - Monitor Global Trade Policies",
+  title: "Market Pulse - Market & Macro Risk Intelligence",
   description:
     "Track U.S. and global tariff changes and their impact on key economic sectors including healthcare, transportation, and technology.",
   keywords:
