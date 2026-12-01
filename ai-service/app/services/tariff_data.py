@@ -1,9 +1,8 @@
-from typing import Dict, List, Optional
+from typing import Dict, Optional
 import httpx
 import asyncio
 from datetime import datetime
 import pandas as pd
-from fastapi import HTTPException
 import os
 from dotenv import load_dotenv
 
@@ -125,12 +124,10 @@ class TariffDataService:
 
     @staticmethod
     def calculate_start_date(end_date: datetime, timeframe: str) -> datetime:
-        """Calculate start date based on timeframe"""
-        if timeframe == "1y":
-            return end_date.replace(year=end_date.year - 1)
-        elif timeframe == "6m":
-            return end_date.replace(month=end_date.month - 6)
-        elif timeframe == "1m":
-            return end_date.replace(month=end_date.month - 1)
-        else:
-            return end_date.replace(year=end_date.year - 1) 
+        """Return the start of the lookback window ("1m", "6m" or "1y"; default "1y").
+
+        Uses calendar-aware offsets so month-end and leap-day dates clamp
+        correctly (e.g. Aug 31 minus 6 months -> Feb 28/29).
+        """
+        months = {"1m": 1, "6m": 6, "1y": 12}.get(timeframe, 12)
+        return (pd.Timestamp(end_date) - pd.DateOffset(months=months)).to_pydatetime()

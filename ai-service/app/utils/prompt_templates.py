@@ -1,5 +1,5 @@
 """
-Prompt templates for various AI tasks in the Tariff War application.
+Prompt templates for various AI tasks in Market Pulse.
 """
 
 def get_news_summarization_prompt(article, max_length=200):

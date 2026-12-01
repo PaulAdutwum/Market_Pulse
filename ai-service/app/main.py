@@ -1,13 +1,11 @@
 """
-AI service module for the Tariff War application.
+AI service for Market Pulse.
 Provides endpoints for news summarization, tariff impact prediction, and business recommendations.
 """
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import List, Optional, Dict, Any
-import os
-import json
 from dotenv import load_dotenv
 from app.routers import tariff
 
@@ -15,7 +13,7 @@ from app.routers import tariff
 load_dotenv()
 
 app = FastAPI(
-    title="Tariff War AI Service",
+    title="Market Pulse AI Service",
     description="AI service for tariff analysis, news summarization, and impact prediction",
     version="0.1.0"
 )
@@ -60,7 +58,12 @@ class RecommendationRequest(BaseModel):
 # Routes
 @app.get("/")
 async def root():
-    return {"message": "Tariff War AI Service API"}
+    return {"message": "Market Pulse AI Service"}
+
+@app.get("/health")
+async def health():
+    """Liveness probe used by the Docker healthcheck."""
+    return {"status": "ok"}
 
 @app.post("/api/summarize")
 async def summarize_news(request: SummarizeRequest):
