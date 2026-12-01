@@ -2,6 +2,21 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { HttpService } from '@nestjs/axios';
 import { firstValueFrom } from 'rxjs';
+import { Prisma } from '@prisma/client';
+
+/**
+ * Builds one effectiveDate filter holding both bounds. Two separate
+ * `{ effectiveDate }` spreads would overwrite each other.
+ */
+function effectiveDateRange(startDate?: Date, endDate?: Date): Prisma.TariffEventWhereInput {
+  if (!startDate && !endDate) return {};
+  return {
+    effectiveDate: {
+      ...(startDate && { gte: startDate }),
+      ...(endDate && { lte: endDate }),
+    },
+  };
+}
 
 @Injectable()
 export class TariffsService {
@@ -21,11 +36,11 @@ export class TariffsService {
   }) {
     const { sourceCountry, targetCountry, sector, startDate, endDate, limit = 50, offset = 0 } = params;
 
-    const where = {
+    const where: Prisma.TariffEventWhereInput = {
       ...(sourceCountry && {
         sourceCountry: {
           OR: [
-            { name: { contains: sourceCountry, mode: 'insensitive' } },
+            { name: { contains: sourceCountry, mode: Prisma.QueryMode.insensitive } },
             { code: { equals: sourceCountry.toUpperCase() } },
           ],
         },
@@ -33,22 +48,17 @@ export class TariffsService {
       ...(targetCountry && {
         targetCountry: {
           OR: [
-            { name: { contains: targetCountry, mode: 'insensitive' } },
+            { name: { contains: targetCountry, mode: Prisma.QueryMode.insensitive } },
             { code: { equals: targetCountry.toUpperCase() } },
           ],
         },
       }),
       ...(sector && {
         sector: {
-          name: { contains: sector, mode: 'insensitive' },
+          name: { contains: sector, mode: Prisma.QueryMode.insensitive },
         },
       }),
-      ...(startDate && {
-        effectiveDate: { gte: startDate },
-      }),
-      ...(endDate && {
-        effectiveDate: { lte: endDate },
-      }),
+      ...effectiveDateRange(startDate, endDate),
     };
 
     const [tariffs, total] = await Promise.all([
@@ -184,14 +194,14 @@ export class TariffsService {
     // For each sector, calculate average tariff rate and count
     const sectorImpacts = await Promise.all(
       sectors.map(async (sector) => {
-        const where = {
+        const where: Prisma.TariffEventWhereInput = {
           sectorId: sector.id,
           ...(country && {
             OR: [
               {
                 sourceCountry: {
                   OR: [
-                    { name: { contains: country, mode: 'insensitive' } },
+                    { name: { contains: country, mode: Prisma.QueryMode.insensitive } },
                     { code: { equals: country.toUpperCase() } },
                   ],
                 },
@@ -199,15 +209,14 @@ export class TariffsService {
               {
                 targetCountry: {
                   OR: [
-                    { name: { contains: country, mode: 'insensitive' } },
+                    { name: { contains: country, mode: Prisma.QueryMode.insensitive } },
                     { code: { equals: country.toUpperCase() } },
                   ],
                 },
               },
             ],
           }),
-          ...(startDate && { effectiveDate: { gte: startDate } }),
-          ...(endDate && { effectiveDate: { lte: endDate } }),
+          ...effectiveDateRange(startDate, endDate),
         };
 
         const [tariffs, avg] = await Promise.all([
@@ -224,7 +233,7 @@ export class TariffsService {
             name: sector.name,
           },
           tariffCount: tariffs,
-          avgTariffRate: avg._avg.tariffRate || 0,
+          avgTariffRate: avg._avg?.tariffRate || 0,
         };
       })
     );
@@ -245,26 +254,24 @@ export class TariffsService {
     // For each country, calculate tariffs as source and target
     const countryImpacts = await Promise.all(
       countries.map(async (country) => {
-        const whereSource = {
+        const whereSource: Prisma.TariffEventWhereInput = {
           sourceCountryId: country.id,
           ...(sector && {
             sector: {
-              name: { contains: sector, mode: 'insensitive' },
+              name: { contains: sector, mode: Prisma.QueryMode.insensitive },
             },
           }),
-          ...(startDate && { effectiveDate: { gte: startDate } }),
-          ...(endDate && { effectiveDate: { lte: endDate } }),
+          ...effectiveDateRange(startDate, endDate),
         };
 
-        const whereTarget = {
+        const whereTarget: Prisma.TariffEventWhereInput = {
           targetCountryId: country.id,
           ...(sector && {
             sector: {
-              name: { contains: sector, mode: 'insensitive' },
+              name: { contains: sector, mode: Prisma.QueryMode.insensitive },
             },
           }),
-          ...(startDate && { effectiveDate: { gte: startDate } }),
-          ...(endDate && { effectiveDate: { lte: endDate } }),
+          ...effectiveDateRange(startDate, endDate),
         };
 
         const [
@@ -294,11 +301,11 @@ export class TariffsService {
           },
           asSource: {
             tariffCount: sourceCount,
-            avgTariffRate: sourceAvg._avg.tariffRate || 0,
+            avgTariffRate: sourceAvg._avg?.tariffRate || 0,
           },
           asTarget: {
             tariffCount: targetCount,
-            avgTariffRate: targetAvg._avg.tariffRate || 0,
+            avgTariffRate: targetAvg._avg?.tariffRate || 0,
           },
           total: sourceCount + targetCount,
         };
@@ -317,13 +324,13 @@ export class TariffsService {
   }) {
     const { country, sector, startDate, endDate, limit = 20 } = params;
 
-    const where = {
+    const where: Prisma.TariffEventWhereInput = {
       ...(country && {
         OR: [
           {
             sourceCountry: {
               OR: [
-                { name: { contains: country, mode: 'insensitive' } },
+                { name: { contains: country, mode: Prisma.QueryMode.insensitive } },
                 { code: { equals: country.toUpperCase() } },
               ],
             },
@@ -331,7 +338,7 @@ export class TariffsService {
           {
             targetCountry: {
               OR: [
-                { name: { contains: country, mode: 'insensitive' } },
+                { name: { contains: country, mode: Prisma.QueryMode.insensitive } },
                 { code: { equals: country.toUpperCase() } },
               ],
             },
@@ -340,11 +347,10 @@ export class TariffsService {
       }),
       ...(sector && {
         sector: {
-          name: { contains: sector, mode: 'insensitive' },
+          name: { contains: sector, mode: Prisma.QueryMode.insensitive },
         },
       }),
-      ...(startDate && { effectiveDate: { gte: startDate } }),
-      ...(endDate && { effectiveDate: { lte: endDate } }),
+      ...effectiveDateRange(startDate, endDate),
     };
 
     const tariffs = await this.prisma.tariffEvent.findMany({

@@ -1,25 +1,25 @@
-FROM node:18-alpine
+# NestJS 11 requires Node >= 20.
+FROM node:20-alpine
+
+# Prisma's query engine links against OpenSSL; Alpine does not ship it by default.
+RUN apk add --no-cache openssl wget
 
 WORKDIR /app
 
-# Copy package.json and package-lock.json
+# Install dependencies first so this layer is cached until package*.json changes.
 COPY package*.json ./
+RUN npm ci
 
-# Install dependencies
-RUN npm install
-
-# Generate Prisma client
+# Generate the Prisma client inside the image so the engine matches Linux/musl.
 COPY prisma ./prisma/
 RUN npx prisma generate
 
-# Copy the rest of the application code
 COPY . .
-
-# Build the application
 RUN npm run build
 
-# Expose the port the app will run on
+ENV NODE_ENV=production
 EXPOSE 4000
 
-# Start the application
-CMD ["npm", "run", "start:prod"] 
+# Apply pending migrations, then start. `migrate deploy` is idempotent and
+# only runs migrations that have not been applied yet.
+CMD ["sh", "-c", "npx prisma migrate deploy && node dist/main.js"]

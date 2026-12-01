@@ -24,8 +24,8 @@ async function bootstrap() {
   
   // Swagger API documentation
   const config = new DocumentBuilder()
-    .setTitle('Tariff Impact Tracker API')
-    .setDescription('API documentation for the Tariff Impact Tracker application')
+    .setTitle('Market Pulse API')
+    .setDescription('Market data, macro/tariff events and AI briefs')
     .setVersion('1.0')
     .addBearerAuth()
     .build();
